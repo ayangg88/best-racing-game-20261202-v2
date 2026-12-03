@@ -19,6 +19,8 @@ const shotName = params.get('shot');
 
 const track = buildTrack(seed);
 const race = new Race(track);
+// The title screen frames the grid from behind the line, like the start shot.
+race.player.z = -3000;
 const input = new Input(canvas);
 const sound = new SoundEngine();
 
@@ -61,9 +63,10 @@ function finishRace() {
 function update(dt) {
   game.now += dt;
   if (game.phase === 'title') {
-    // Attract mode: the camera creeps along the coast behind the grid.
-    race.player.z += 60 * dt;
-    if (race.player.z > 4000) race.player.z = 0;
+    // Attract mode: the camera drifts slowly toward the grid, framing the
+    // gantry and the rivals ahead, then eases back to the start of the move.
+    race.player.z += 40 * dt;
+    if (race.player.z > -2600) race.player.z = -3000;
     if (input.wasPressed('enter', ' ')) {
       sound.unlock();
       startCountdown();
@@ -149,7 +152,7 @@ if (shotName) {
   game.phase = staged.phase;
   game.countdownLabel = staged.countdownLabel || '';
   game.now = 12.4;
-  game.steer = shotName === 'corner' ? -0.7 : 0.15;
+  game.steer = shotName === 'corner' ? 0.7 : 0.15;
   game.braking = shotName === 'corner';
   game.frozen = true;
   race.player.skidding = shotName === 'corner';

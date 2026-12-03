@@ -295,6 +295,9 @@ function drawSprite(ctx, sprite, segment) {
   const w = p1.scale * size.w * (VIEW_WIDTH / 2);
   const h = p1.scale * size.h * (VIEW_WIDTH / 2);
   if (w < 3 || h < 4) return;
+  // A roadside object right beside the camera would fill the frame with one
+  // trunk or post: let it go once it is too close to read as an object.
+  if (w > 1500 || h > 1500) return;
   if (sprite.type === 'palm') drawPalm(ctx, destX, destY, w, h);
   else if (sprite.type === 'rock') drawRock(ctx, destX, destY, w, h);
   else if (sprite.type === 'sign') drawSign(ctx, destX, destY, w, h, 'COAST 200');
@@ -500,9 +503,9 @@ function drawHud(ctx, race, ui) {
     ctx.fill();
   }
 
-  // Bottom-centre: race progress with a dot per car.
+  // Top-centre, under the timer: race progress with a dot per car.
   const barX = VIEW_WIDTH / 2 - 250;
-  const barY = VIEW_HEIGHT - 44;
+  const barY = 126;
   const barW = 500;
   ctx.fillStyle = 'rgba(12, 8, 24, 0.55)';
   roundRect(ctx, barX - 12, barY - 12, barW + 24, 34, 10);
@@ -548,15 +551,16 @@ function drawHud(ctx, race, ui) {
     maxX = Math.max(maxX, point.x);
     maxY = Math.max(maxY, point.y);
   }
-  const scale = Math.min((mapW - 28) / (maxX - minX), (mapH - 28) / (maxY - minY));
-  const offsetX = mapX + (mapW - (maxX - minX) * scale) / 2;
-  const offsetY = mapY + (mapH - (maxY - minY) * scale) / 2;
+  const scaleX = (mapW - 28) / (maxX - minX);
+  const scaleY = (mapH - 28) / (maxY - minY);
+  const offsetX = mapX + (mapW - (maxX - minX) * scaleX) / 2;
+  const offsetY = mapY + (mapH - (maxY - minY) * scaleY) / 2;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   for (let i = 0; i < outlineCache.length; i += 1) {
-    const px = offsetX + (outlineCache[i].x - minX) * scale;
-    const py = offsetY + (outlineCache[i].y - minY) * scale;
+    const px = offsetX + (outlineCache[i].x - minX) * scaleX;
+    const py = offsetY + (outlineCache[i].y - minY) * scaleY;
     if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   }
@@ -567,7 +571,7 @@ function drawHud(ctx, race, ui) {
     const point = outlineCache[index];
     ctx.fillStyle = entry.isPlayer ? '#ffcf3f' : entry.car.color;
     ctx.beginPath();
-    ctx.arc(offsetX + (point.x - minX) * scale, offsetY + (point.y - minY) * scale, entry.isPlayer ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.arc(offsetX + (point.x - minX) * scaleX, offsetY + (point.y - minY) * scaleY, entry.isPlayer ? 5 : 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -692,12 +696,17 @@ export function render(ctx, race, ui) {
   drawSky(ctx, now);
   const track = race.track;
   const player = race.player;
-  const baseSegment = findSegment(track, player.z);
-  const basePercent = ((player.z % SEGMENT_LENGTH) + SEGMENT_LENGTH) % SEGMENT_LENGTH / SEGMENT_LENGTH;
-  const playerSegment = findSegment(track, player.z + PLAYER_Z);
-  const playerPercent = ((player.z + PLAYER_Z) % SEGMENT_LENGTH + SEGMENT_LENGTH) % SEGMENT_LENGTH / SEGMENT_LENGTH;
-  const playerY = lerp(playerSegment.p1.world.y, playerSegment.p2.world.y, playerPercent);
   const speedPercent = clamp(player.speed / MAX_SPEED, 0, 1);
+  // The camera position, wrapped onto the loop: the classic segment walk only
+  // works for a position inside [0, trackLength), and the start preset parks
+  // the player a little behind the line (a negative z) to frame the gantry.
+  const trackLength = track.length;
+  const cameraPosition = ((player.z % trackLength) + trackLength) % trackLength;
+  const baseSegment = findSegment(track, cameraPosition);
+  const basePercent = ((cameraPosition % SEGMENT_LENGTH) + SEGMENT_LENGTH) % SEGMENT_LENGTH / SEGMENT_LENGTH;
+  const playerSegment = findSegment(track, cameraPosition + PLAYER_Z);
+  const playerPercent = ((cameraPosition + PLAYER_Z) % SEGMENT_LENGTH + SEGMENT_LENGTH) % SEGMENT_LENGTH / SEGMENT_LENGTH;
+  const playerY = lerp(playerSegment.p1.world.y, playerSegment.p2.world.y, playerPercent);
 
   // Attach rivals to their segments for this frame.
   for (const segment of track.segments) segment.cars.length = 0;
@@ -715,7 +724,7 @@ export function render(ctx, race, ui) {
     segment.looped = segment.index < baseSegment.index;
     segment.fog = exponentialFog(n / DRAW_DISTANCE, FOG_DENSITY);
     segment.clip = maxY;
-    const cameraZ = player.z - (segment.looped ? track.length : 0);
+    const cameraZ = cameraPosition - (segment.looped ? track.length : 0);
     project(segment.p1, player.x * ROAD_WIDTH - x, playerY + CAMERA_HEIGHT, cameraZ);
     project(segment.p2, player.x * ROAD_WIDTH - x - dx, playerY + CAMERA_HEIGHT, cameraZ);
     x += dx;

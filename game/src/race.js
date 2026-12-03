@@ -7,9 +7,9 @@ import {
 import { findSegment } from './track.js';
 
 const RIVAL_DEFS = [
-  { name: 'VEX', color: '#19c2b8', dark: '#0d7a74', speed: 0.965, lane: -0.55 },
-  { name: 'NOVA', color: '#8b5cf6', dark: '#5b34b8', speed: 0.94, lane: 0.5 },
-  { name: 'KIP', color: '#a3e635', dark: '#65a30d', speed: 0.915, lane: 0.1 },
+  { name: 'VEX', color: '#19c2b8', dark: '#0d7a74', speed: 0.945, lane: -0.55 },
+  { name: 'NOVA', color: '#8b5cf6', dark: '#5b34b8', speed: 0.925, lane: 0.5 },
+  { name: 'KIP', color: '#a3e635', dark: '#65a30d', speed: 0.9, lane: 0.1 },
 ];
 
 export const PLAYER_COLOR = '#ff5a1f';
@@ -22,7 +22,7 @@ function makeRival(def, index) {
     dark: def.dark,
     baseSpeed: def.speed,
     lane: def.lane,
-    z: -PLAYER_Z - (index + 1) * 900,
+    z: (index + 1) * 700,
     x: def.lane,
     speed: 0,
     lap: 1,
@@ -35,7 +35,9 @@ function makeRival(def, index) {
 /** Total distance covered: lap progress plus laps already banked. */
 function totalDistance(car, trackLength) {
   if (car.finished) return TOTAL_LAPS * trackLength + (100000 - car.finishTime);
-  return (car.lap - 1) * trackLength + ((car.z % trackLength) + trackLength) % trackLength;
+  // A car still behind the start line counts negative, never a wrapped lap.
+  const z = car.z < 0 ? car.z : car.z % trackLength;
+  return (car.lap - 1) * trackLength + z;
 }
 
 export class Race {
@@ -124,9 +126,9 @@ export class Race {
     player.skidding = Math.abs(drive.steer) > 0.6 && speedPercent > 0.55;
     player.bumped = false;
 
-    player.z += player.speed * dt;
     if (player.speed < 0) player.speed = 0;
     if (player.speed > MAX_SPEED) player.speed = MAX_SPEED;
+    player.z += player.speed * dt;
 
     this.updateRivals(dt, segment);
     this.checkCollisions();
@@ -204,9 +206,10 @@ export class Race {
     const ahead = findSegment(this.track, player.z + PLAYER_Z + SEGMENT_LENGTH * 26);
     const curveAhead = ahead.curve;
     const speedPercent = player.speed / MAX_SPEED;
-    const wantX = clamp(-curveAhead * 0.14, -0.7, 0.7);
-    const steer = clamp((wantX - player.x) * 1.6, -1, 1);
-    const brake = Math.abs(curveAhead) >= 4 && speedPercent > 0.62;
+    // Aim for the inside of the coming bend, then let the corner throw the car wide.
+    const wantX = clamp(curveAhead * 0.12, -0.7, 0.7);
+    const steer = clamp((wantX - player.x) * 2.0, -1, 1);
+    const brake = Math.abs(curveAhead) >= 5 && speedPercent > 0.72;
     return { throttle: !brake, brake, steer };
   }
 

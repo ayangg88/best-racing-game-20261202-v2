@@ -66,11 +66,11 @@ function decorate(segments, seed) {
     if (index % 47 === 0) addSprite(segments, index, 'billboard', random() < 0.5 ? -2.6 : 2.6);
     if (index % 9 === 4) addSprite(segments, index, 'palm', index % 18 === 4 ? 2.1 : -2.1);
   }
-  // Cheering flags crowd the start/finish straight.
-  for (let index = 0; index < 12; index += 1) {
+  // Cheering flags crowd the start straight just past the line, where the
+  // camera sees them at a readable size instead of filling the frame.
+  for (let index = 12; index < 26; index += 1) {
     addSprite(segments, index, 'flag', -1.45);
     addSprite(segments, index, 'flag', 1.45);
-    addSprite(segments, total - 1 - index, 'flag', index % 2 === 0 ? -1.45 : 1.45);
   }
   addSprite(segments, 0, 'gantry', 0);
 }
